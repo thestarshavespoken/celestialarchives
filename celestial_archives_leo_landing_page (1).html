@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17131e">
+<title>The Celestial Archives — Leo</title>
+<style>
+:root{--night:#17131e;--panel:#211a29;--panel2:#302437;--gold:#d6ad6c;--pale:#f3dfb7;--muted:#c8b28e;--line:rgba(214,173,108,.42);--white:#fff8ec}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--white);font-family:Georgia,"Times New Roman",serif;background:radial-gradient(ellipse at 50% 0%,#76533338,transparent 43%),radial-gradient(ellipse at 50% 75%,#5b3e6528,transparent 45%),var(--night)}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.42;background-image:radial-gradient(1px 1px at 8% 13%,#f7dca8 98%,transparent),radial-gradient(1px 1px at 81% 22%,#f7dca8 98%,transparent),radial-gradient(1px 1px at 24% 68%,#f7dca8 98%,transparent),radial-gradient(1.5px 1.5px at 92% 76%,#f7dca8 98%,transparent),radial-gradient(1px 1px at 61% 91%,#f7dca8 98%,transparent);background-size:330px 280px,410px 350px,370px 320px,450px 390px,390px 330px}
+.shell{width:min(900px,100%);margin:auto;padding:22px 14px 36px;position:relative}
+.frame{border:1px solid var(--line);border-radius:24px;padding:clamp(18px,4vw,42px);background:linear-gradient(145deg,#251d2ff2,#15111cf5);box-shadow:0 25px 80px #08060b99,inset 0 0 40px #d6ad6c0b;position:relative}
+.frame:before,.frame:after{content:"✦";position:absolute;top:13px;color:var(--gold);font-size:17px}.frame:before{left:18px}.frame:after{right:18px}
+.kicker{text-align:center;letter-spacing:.24em;text-transform:uppercase;color:var(--muted);font-size:.68rem}
+.medallion{width:100px;height:100px;margin:23px auto 10px;border:1px solid var(--gold);border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#443044,#17131e 72%);box-shadow:0 0 0 7px #d6ad6c12,0 0 35px #d6ad6c22}
+.zodiac{font-size:4rem;line-height:1;color:var(--pale)}
+h1{text-align:center;font-weight:400;color:var(--pale);font-size:clamp(2.45rem,7vw,4.5rem);line-height:1.05;margin:10px 0 7px;text-shadow:0 2px 20px #d6ad6c30}
+.sub{text-align:center;color:var(--muted);font-style:italic;margin:0}
+.rule{display:flex;align-items:center;gap:12px;color:var(--gold);margin:22px 0}.rule:before,.rule:after{content:"";height:1px;background:linear-gradient(90deg,transparent,var(--line));flex:1}.rule:after{transform:scaleX(-1)}
+.card{background:linear-gradient(145deg,#302437,#201a27);border:1px solid var(--line);border-radius:17px;padding:clamp(14px,3vw,24px);margin-top:18px}
+.date{text-align:center;color:var(--muted);font-size:.78rem;letter-spacing:.12em;text-transform:uppercase}
+h2{text-align:center;color:var(--pale);font-weight:400;font-style:italic;font-size:1.8rem;margin:9px 0 16px}
+.widget{width:100%;max-width:680px;margin:0 auto}
+.horoscope-text{color:var(--white);font-size:1.08rem;line-height:1.8;text-align:left;white-space:pre-line;margin:18px 0 0}
+.status{text-align:center;color:var(--muted);font:13px Arial,sans-serif;line-height:1.5;margin:16px 0 0}
+.credit{display:block;text-align:center;margin:16px auto 0;font:12px Arial,sans-serif;color:#d6ad6c;text-decoration:none}
+.retry{display:block;margin:12px auto 0;padding:9px 16px;border:1px solid var(--line);border-radius:20px;background:#302437;color:var(--pale);font:13px Arial,sans-serif;cursor:pointer}
+.retry:hover{background:#443044}
+
+</style>
+</head>
+<body>
+<main class="shell"><section class="frame">
+  <div class="kicker">✦ The stars have spoken about your day ✦</div>
+  <div class="medallion" aria-label="Leo zodiac sign"><span class="zodiac">♌</span></div>
+  <h1>Good Morning, Leo!</h1>
+  <p class="sub">A little guidance from the stars, just for today</p>
+  <div class="rule">✧</div>
+  <section class="card">
+    <div class="date" id="today"></div>
+    <h2>Your Daily Horoscope</h2>
+    <div class="widget">
+      <p class="status" id="status" role="status" aria-live="polite">Consulting the stars…</p>
+      <p class="horoscope-text" id="horoscope" hidden></p>
+      <button class="retry" id="retry" type="button" hidden>Try again</button>
+      <a class="credit" href="https://zodiactimeline.com/" target="_blank" rel="noopener">Daily horoscope by Zodiac Timeline</a>
+    </div>
+  </section>
+</section></main>
+<script>
+(() => {
+  const dateEl = document.getElementById('today');
+  const statusEl = document.getElementById('status');
+  const horoscopeEl = document.getElementById('horoscope');
+  const retryButton = document.getElementById('retry');
+  const zone = 'America/Denver';
+
+  // Build YYYY-MM-DD from Colorado's calendar date, not the visitor's
+  // device timezone and not the feed server's current date.
+  function coloradoDate() {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(new Date());
+    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return `${values.year}-${values.month}-${values.day}`;
+  }
+
+  function prettyDate(isoDate) {
+    const [year, month, day] = isoDate.split('-').map(Number);
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: zone, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'
+    }).format(new Date(Date.UTC(year, month - 1, day, 12)));
+  }
+
+  function tagText(item, tagName) {
+    const node = item.getElementsByTagName(tagName)[0];
+    return node ? node.textContent.trim() : '';
+  }
+
+  async function loadHoroscope() {
+    const requestedDate = coloradoDate();
+    dateEl.textContent = prettyDate(requestedDate);
+    horoscopeEl.hidden = true;
+    retryButton.hidden = true;
+    statusEl.hidden = false;
+    statusEl.textContent = 'Consulting the stars…';
+
+    try {
+      const response = await fetch('https://zodiactimeline.com/feed.xml', {
+        cache: 'no-store',
+        headers: { 'Accept': 'application/rss+xml, application/xml, text/xml' }
+      });
+      if (!response.ok) throw new Error(`Feed request failed (${response.status})`);
+      const xmlText = await response.text();
+      const xml = new DOMParser().parseFromString(xmlText, 'application/xml');
+      if (xml.querySelector('parsererror')) throw new Error('The horoscope feed could not be read.');
+
+      const items = Array.from(xml.getElementsByTagName('item'));
+      const match = items.find(item =>
+        tagText(item, 'zt:sign').toLowerCase() === 'leo' &&
+        tagText(item, 'zt:date') === requestedDate
+      );
+
+      if (!match) {
+        throw new Error(`The feed has not supplied a Leo reading for ${requestedDate} yet.`);
+      }
+
+      const reading = tagText(match, 'description');
+      if (!reading) throw new Error('The Leo reading was empty.');
+
+      // Verify the feed date before displaying anything. Never silently show
+      // yesterday's or tomorrow's horoscope as today's.
+      horoscopeEl.textContent = reading;
+      horoscopeEl.hidden = false;
+      statusEl.hidden = true;
+    } catch (error) {
+      statusEl.textContent = 'The correct horoscope for today is not available right now. Please try again later.';
+      retryButton.hidden = false;
+      console.error('Celestial Archives horoscope error:', error);
+    }
+  }
+
+  retryButton.addEventListener('click', loadHoroscope);
+  loadHoroscope();
+
+  // Re-check shortly after Colorado midnight so a page left open overnight
+  // switches to the new local day's reading.
+  setInterval(() => {
+    const displayedDate = dateEl.textContent;
+    const currentDate = coloradoDate();
+    if (displayedDate !== prettyDate(currentDate)) loadHoroscope();
+  }, 60 * 1000);
+})();
+</script>
+</body></html>
